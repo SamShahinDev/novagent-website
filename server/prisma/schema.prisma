@@ -1,0 +1,208 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model WaitlistEntry {
+  id              String   @id @default(cuid())
+  email           String   @unique
+  firstName       String?
+  lastName        String?
+  company         String?
+  jobTitle        String?
+  industry        String?
+  companySize     String?
+  useCase         String?
+  phoneNumber     String?
+  linkedinUrl     String?
+  twitterHandle   String?
+  websiteUrl      String?
+  
+  // Progressive profiling data
+  interests       String[] // Array of interests
+  painPoints      String[] // Array of pain points
+  budget          String?
+  timeline        String?
+  teamSize        String?
+  currentTools    String[] // Array of current tools
+  
+  // Waitlist position and referral system
+  queuePosition   Int      @default(autoincrement())
+  referralCode    String   @unique @default(cuid())
+  referredBy      String?
+  referralCount   Int      @default(0)
+  bonusPositions  Int      @default(0) // Positions gained through referrals
+  
+  // Engagement tracking
+  emailVerified   Boolean  @default(false)
+  emailToken      String?  @unique
+  profileComplete Boolean  @default(false)
+  completionScore Int      @default(0) // 0-100 based on profile completeness
+  lastActive      DateTime @default(now())
+  
+  // Notifications
+  emailNotifications Boolean @default(true)
+  smsNotifications   Boolean @default(false)
+  
+  // UTM and source tracking
+  source          String?
+  utmSource       String?
+  utmMedium       String?
+  utmCampaign     String?
+  utmContent      String?
+  utmTerm         String?
+  referrerUrl     String?
+  ipAddress       String?
+  userAgent       String?
+  
+  // Geographic data
+  country         String?
+  region          String?
+  city            String?
+  timezone        String?
+  
+  // Status and metadata
+  status          WaitlistStatus @default(ACTIVE)
+  priority        Priority       @default(NORMAL)
+  tags            String[]       // Custom tags for segmentation
+  notes           String?        // Internal notes
+  
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  // Relations
+  referrals       WaitlistEntry[] @relation("Referrals")
+  referrer        WaitlistEntry?  @relation("Referrals", fields: [referredBy], references: [referralCode])
+  activities      Activity[]
+  emailLogs       EmailLog[]
+  
+  @@index([queuePosition])
+  @@index([email])
+  @@index([referralCode])
+  @@index([status])
+  @@index([createdAt])
+  @@map("waitlist_entries")
+}
+
+model Activity {
+  id              String   @id @default(cuid())
+  waitlistEntryId String
+  type            ActivityType
+  description     String
+  metadata        Json?
+  ipAddress       String?
+  userAgent       String?
+  
+  createdAt       DateTime @default(now())
+  
+  // Relations
+  waitlistEntry   WaitlistEntry @relation(fields: [waitlistEntryId], references: [id], onDelete: Cascade)
+  
+  @@index([waitlistEntryId])
+  @@index([type])
+  @@index([createdAt])
+  @@map("activities")
+}
+
+model EmailLog {
+  id              String   @id @default(cuid())
+  waitlistEntryId String
+  type            EmailType
+  subject         String
+  status          EmailStatus @default(PENDING)
+  sentAt          DateTime?
+  openedAt        DateTime?
+  clickedAt       DateTime?
+  errorMessage    String?
+  
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  // Relations
+  waitlistEntry   WaitlistEntry @relation(fields: [waitlistEntryId], references: [id], onDelete: Cascade)
+  
+  @@index([waitlistEntryId])
+  @@index([type])
+  @@index([status])
+  @@index([createdAt])
+  @@map("email_logs")
+}
+
+model Analytics {
+  id            String   @id @default(cuid())
+  metric        String
+  value         Float
+  dimensions    Json?    // Additional dimensions for the metric
+  timestamp     DateTime @default(now())
+  
+  @@index([metric])
+  @@index([timestamp])
+  @@map("analytics")
+}
+
+model Configuration {
+  id            String   @id @default(cuid())
+  key           String   @unique
+  value         String
+  description   String?
+  
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+  
+  @@map("configurations")
+}
+
+enum WaitlistStatus {
+  ACTIVE
+  INVITED
+  REGISTERED
+  INACTIVE
+  BLOCKED
+}
+
+enum Priority {
+  LOW
+  NORMAL
+  HIGH
+  VIP
+}
+
+enum ActivityType {
+  SIGNUP
+  EMAIL_VERIFIED
+  PROFILE_UPDATED
+  REFERRAL_MADE
+  EMAIL_OPENED
+  EMAIL_CLICKED
+  LOGIN
+  SURVEY_COMPLETED
+  FEEDBACK_SUBMITTED
+}
+
+enum EmailType {
+  VERIFICATION
+  WELCOME
+  POSITION_UPDATE
+  REFERRAL_SUCCESS
+  WEEKLY_UPDATE
+  EARLY_ACCESS_INVITATION
+  SURVEY_REQUEST
+  FEEDBACK_REQUEST
+}
+
+enum EmailStatus {
+  PENDING
+  SENT
+  DELIVERED
+  OPENED
+  CLICKED
+  BOUNCED
+  FAILED
+}
